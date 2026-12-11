@@ -139,23 +139,6 @@ function backToRequests() {
           </section>
         </aside>
       </div>
-
-      <!-- Модалка назначения -->
-      <AppModal v-model:open="assigneeModalOpen" title="Назначить исполнителя">
-        <div class="form-group">
-          <label class="field-label" for="assignee-select">Исполнитель</label>
-          <select id="assignee-select" v-model="selectedAssignee" class="form-select" :disabled="assignSaving">
-            <option v-for="o in assigneeOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-          </select>
-          <p v-if="assignError" class="assign-error" role="alert">{{ assignError }}</p>
-        </div>
-        <template #footer>
-          <AppButton variant="ghost" size="md" @click="assigneeModalOpen = false" :disabled="assignSaving">Отмена</AppButton>
-          <AppButton variant="primary" size="md" :disabled="assignSaving" @click="saveAssign">
-            {{ assignSaving ? 'Сохранение…' : 'Сохранить' }}
-          </AppButton>
-        </template>
-      </AppModal>
     </template>
 
     <div v-else class="notfound">
@@ -163,6 +146,24 @@ function backToRequests() {
         <AppButton variant="secondary" size="sm" @click="backToRequests">К списку заявок</AppButton>
       </AppEmptyState>
     </div>
+
+    <!-- Модалка назначения (вынесена из условного блока, чтобы не перемонтироваться
+         при обновлении request и корректно реагировать на open=false) -->
+    <AppModal v-model:open="assigneeModalOpen" title="Назначить исполнителя">
+      <div class="form-group">
+        <label class="field-label" for="assignee-select">Исполнитель</label>
+        <select id="assignee-select" v-model="selectedAssignee" class="form-select" :disabled="assignSaving">
+          <option v-for="o in assigneeOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+        </select>
+        <p v-if="assignError" class="assign-error" role="alert">{{ assignError }}</p>
+      </div>
+      <template #footer>
+        <AppButton variant="ghost" size="md" @click="assigneeModalOpen = false" :disabled="assignSaving">Отмена</AppButton>
+        <AppButton variant="primary" size="md" :disabled="assignSaving" @click="saveAssign">
+          {{ assignSaving ? 'Сохранение…' : 'Сохранить' }}
+        </AppButton>
+      </template>
+    </AppModal>
   </div>
 </template>
 
