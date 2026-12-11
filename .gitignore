@@ -1,0 +1,23 @@
+# Nuxt
+.nuxt
+.output
+.data
+.nitro
+.cache
+dist
+node_modules
+
+# Локальные dev-лог
+dev*.log
+dev-server*.out.log
+dev-server*.err.log
+
+# Системное
+.DS_Store
+Thumbs.db
+
+# Обслуживание вкладок/скриншоты браузера MultiTool
+.multitool
+
+# Сборка GitHub Pages (копируется во временную ветку и не хранится в main)
+gh-pages-src

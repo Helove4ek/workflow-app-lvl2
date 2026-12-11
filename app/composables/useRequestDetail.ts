@@ -1,0 +1,66 @@
+import type { ApiRequest } from '~/types/api'
+import type { MappingContext } from '~/utils/apiMappers'
+import { mapRequest } from '~/utils/apiMappers'
+import { fetchRequestById, createComment } from '~/services/apiClient'
+
+/**
+ * Карточка одной заявки: грузит заявку по id из API (или фолбэк-данных на
+ * статическом хостинге) и объединяет её со справочниками через единый маппинг.
+ */
+export function useRequestDetail(id: string) {
+  const reference = useReferenceData()
+
+  const data = ref<ApiRequest | null>(null)
+  const pending = ref(true)
+  const error = ref<unknown>(null)
+
+  async function load() {
+    pending.value = true
+    error.value = null
+    try {
+      data.value = await fetchRequestById(id)
+    } catch (e) {
+      error.value = e
+    } finally {
+      pending.value = false
+    }
+  }
+
+  watch(() => id, () => load(), { immediate: true })
+
+  const request = computed(() =>
+    data.value ? mapRequest(data.value, reference.context.value) : null
+  )
+
+  const isLoading = computed(() => pending.value || reference.pending.value)
+  const loadError = computed(() => error.value || reference.error.value)
+
+  // Добавление комментария.
+  async function addComment(text: string): Promise<boolean> {
+    const current = data.value
+    if (!text.trim() || !current) return false
+    try {
+      const res = await createComment(current.id, text.trim())
+      data.value = {
+        ...current,
+        comments: [...(current.comments ?? []), res],
+        timeline: [
+          ...(current.timeline ?? []),
+          { id: res.id, createdAt: res.createdAt, text: 'Оператор добавил комментарий' }
+        ]
+      }
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  return {
+    request,
+    isLoading,
+    loadError,
+    refresh: load,
+    addComment,
+    context: reference.context
+  }
+}
