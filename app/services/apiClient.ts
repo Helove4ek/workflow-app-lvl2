@@ -212,6 +212,43 @@ function createClientError(statusCode: number, message: string): Error & { statu
   return e
 }
 
+// Назначение исполнителя на заявку.
+export async function assignAssignee(requestId: string, assigneeUserId: string | null): Promise<ApiRequest> {
+  if (!apiAvailable || isOfflineHost()) {
+    const request = fallbackRequests.find((r) => r.id === requestId)
+    if (!request) throw createClientError(404, 'Заявка не найдена')
+
+    if (assigneeUserId !== null && !fallbackUsers.some((u) => u.id === assigneeUserId)) {
+      throw createClientError(400, 'Исполнитель не найден')
+    }
+
+    const now = new Date().toISOString()
+    const prev = request.assigneeUserId
+    const prevName = prev ? fallbackUsers.find((u) => u.id === prev)?.name ?? 'Исполнитель' : 'Не назначен'
+    const nextName = assigneeUserId ? fallbackUsers.find((u) => u.id === assigneeUserId)?.name ?? 'Исполнитель' : 'Не назначен'
+
+    request.assigneeUserId = assigneeUserId
+    if (request.status === 'new' && assigneeUserId !== null) {
+      request.status = 'assigned'
+    }
+    request.timeline.push({
+      id: `t-${Date.now()}`,
+      createdAt: now,
+      text: `Оператор назначил исполнителя: ${prevName} › ${nextName}`
+    })
+    return request
+  }
+  try {
+    return await $fetch<ApiRequest>(`/api/requests/${requestId}`, {
+      method: 'PATCH',
+      body: { assigneeUserId }
+    })
+  } catch (e) {
+    apiAvailable = false
+    return assignAssignee(requestId, assigneeUserId)
+  }
+}
+
 export interface ApiComment {
   id: string
   authorId: string

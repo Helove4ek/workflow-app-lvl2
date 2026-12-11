@@ -23,12 +23,32 @@ const assigneeOptions = computed(() => [
 
 const assigneeModalOpen = ref(false)
 const selectedAssignee = ref('none')
+const assignSaving = ref(false)
+const assignError = ref('')
 
 function openAssign() {
   const req = detail.request.value
   if (!req) return
   selectedAssignee.value = req.assignee
+  assignError.value = ''
   assigneeModalOpen.value = true
+}
+
+async function saveAssign() {
+  const req = detail.request.value
+  if (!req || assignSaving.value) return
+  assignSaving.value = true
+  assignError.value = ''
+  try {
+    const ok = await detail.assign(selectedAssignee.value === 'none' ? null : selectedAssignee.value)
+    if (ok) {
+      assigneeModalOpen.value = false
+    } else {
+      assignError.value = 'Не удалось сохранить исполнителя. Попробуйте ещё раз.'
+    }
+  } finally {
+    assignSaving.value = false
+  }
 }
 
 async function handleAddComment(text: string) {
@@ -121,16 +141,19 @@ function backToRequests() {
       </div>
 
       <!-- Модалка назначения -->
-      <AppModal v-model:open="assignModalOpen" title="Назначить исполнителя">
+      <AppModal v-model:open="assigneeModalOpen" title="Назначить исполнителя">
         <div class="form-group">
           <label class="field-label" for="assignee-select">Исполнитель</label>
-          <select id="assignee-select" v-model="selectedAssignee" class="form-select">
+          <select id="assignee-select" v-model="selectedAssignee" class="form-select" :disabled="assignSaving">
             <option v-for="o in assigneeOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
           </select>
+          <p v-if="assignError" class="assign-error" role="alert">{{ assignError }}</p>
         </div>
         <template #footer>
-          <AppButton variant="ghost" size="md" @click="assignModalOpen = false">Отмена</AppButton>
-          <AppButton variant="primary" size="md">Сохранить</AppButton>
+          <AppButton variant="ghost" size="md" @click="assigneeModalOpen = false" :disabled="assignSaving">Отмена</AppButton>
+          <AppButton variant="primary" size="md" :disabled="assignSaving" @click="saveAssign">
+            {{ assignSaving ? 'Сохранение…' : 'Сохранить' }}
+          </AppButton>
         </template>
       </AppModal>
     </template>
@@ -213,6 +236,7 @@ function backToRequests() {
   font-size: 14px;
 }
 .form-select:focus { border-color: var(--accent-purple); outline: 1px solid var(--accent-purple); }
+.assign-error { color: var(--danger); font-size: 13px; }
 
 @media (min-width: 768px) {
   .detail-grid { grid-template-columns: 1fr; }

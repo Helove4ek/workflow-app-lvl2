@@ -1,7 +1,7 @@
 import type { ApiRequest } from '~/types/api'
 import type { MappingContext } from '~/utils/apiMappers'
 import { mapRequest } from '~/utils/apiMappers'
-import { fetchRequestById, createComment } from '~/services/apiClient'
+import { fetchRequestById, createComment, assignAssignee } from '~/services/apiClient'
 
 /**
  * Карточка одной заявки: грузит заявку по id из API (или фолбэк-данных на
@@ -55,12 +55,26 @@ export function useRequestDetail(id: string) {
     }
   }
 
+  // Назначение исполнителя.
+  async function assign(assigneeUserId: string | null): Promise<boolean> {
+    const current = data.value
+    if (!current) return false
+    try {
+      const updated = await assignAssignee(current.id, assigneeUserId)
+      data.value = updated
+      return true
+    } catch {
+      return false
+    }
+  }
+
   return {
     request,
     isLoading,
     loadError,
     refresh: load,
     addComment,
+    assign,
     context: reference.context
   }
 }

@@ -23,6 +23,7 @@ skeleton/empty/error и повтор запроса после временно�
 | GET | `/api/requests` | Список заявок с фильтрацией/сортировкой/пагинацией |
 | GET | `/api/requests/:id` | Одна заявка (с комментариями и историей) |
 | POST | `/api/requests` | Создание заявки |
+| PATCH | `/api/requests/:id` | Назначение исполнителя (`{ "assigneeUserId": "user-id" \| null }`) |
 | POST | `/api/requests/:id/comments` | Добавление комментария |
 | GET | `/api/customers` | Справочник клиентов |
 | GET | `/api/users` | Справочник пользователей/исполнителей |
