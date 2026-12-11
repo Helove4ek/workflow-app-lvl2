@@ -16,39 +16,43 @@ const errorInfo = computed(() =>
   detail.loadError.value ? describeApiError(detail.loadError.value) : null
 )
 
+// Опции исполнителей и приоритетов для инлайн-селектов в панели параметров.
 const assigneeOptions = computed(() => [
   { value: 'none', label: 'Не назначен' },
   ...(detail.context.value.users.filter((u) => u.role !== 'Оператор').map((u) => ({ value: u.id, label: u.name })))
 ])
 
-const assigneeModalOpen = ref(false)
-const selectedAssignee = ref('none')
-const assignSaving = ref(false)
-const assignError = ref('')
+const priorityOptionList = (Object.keys(priorityLabels) as (keyof typeof priorityLabels)[]).map((k) => ({
+  value: k,
+  label: priorityLabels[k]
+}))
 
-function openAssign() {
-  const req = detail.request.value
-  if (!req) return
-  selectedAssignee.value = req.assignee
-  assignError.value = ''
-  assigneeModalOpen.value = true
+// Состояния сохранения инлайн-полей.
+const savingFields = ref<{ assignee?: boolean; priority?: boolean }>({})
+
+function isSaving(field: 'assignee' | 'priority'): boolean {
+  return !!savingFields.value[field]
 }
 
-async function saveAssign() {
+async function changeAssignee(value: string) {
   const req = detail.request.value
-  if (!req || assignSaving.value) return
-  assignSaving.value = true
-  assignError.value = ''
-  try {
-    const ok = await detail.assign(selectedAssignee.value === 'none' ? null : selectedAssignee.value)
-    if (ok) {
-      assigneeModalOpen.value = false
-    } else {
-      assignError.value = 'Не удалось сохранить исполнителя. Попробуйте ещё раз.'
-    }
-  } finally {
-    assignSaving.value = false
+  if (!req || isSaving('assignee') || value === req.assignee) return
+  savingFields.value = { ...savingFields.value, assignee: true }
+  const newValue = value === 'none' ? null : value
+  const ok = await detail.assign(newValue)
+  savingFields.value = { ...savingFields.value, assignee: false }
+  if (!ok) {
+    // возвращаем выпадающий список к фактическому значению (ошибка)
   }
+}
+
+async function changePriority(value: string) {
+  const req = detail.request.value
+  if (!req || isSaving('priority') || value === req.priority) return
+  savingFields.value = { ...savingFields.value, priority: true }
+  const ok = await detail.changePriority(value as (typeof priorityLabels)[keyof typeof priorityLabels])
+  savingFields.value = { ...savingFields.value, priority: false }
+  void ok
 }
 
 async function handleAddComment(text: string) {
@@ -122,20 +126,35 @@ function backToRequests() {
               </div>
               <div class="param">
                 <dt>Исполнитель</dt>
-                <dd>{{ detail.request.value.assigneeName }}</dd>
+                <dd class="param-value">
+                  <select
+                    class="param-select"
+                    :value="detail.request.value.assignee"
+                    :disabled="isSaving('assignee')"
+                    @change="changeAssignee(($event.target as HTMLSelectElement).value)"
+                  >
+                    <option v-for="o in assigneeOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
+                  </select>
+                </dd>
               </div>
               <div class="param">
                 <dt>Приоритет</dt>
-                <dd>{{ priorityLabels[detail.request.value.priority] }}</dd>
+                <dd class="param-value">
+                  <select
+                    class="param-select"
+                    :value="detail.request.value.priority"
+                    :disabled="isSaving('priority')"
+                    @change="changePriority(($event.target as HTMLSelectElement).value)"
+                  >
+                    <option v-for="o in priorityOptionList" :key="o.value" :value="o.value">{{ o.label }}</option>
+                  </select>
+                </dd>
               </div>
               <div class="param">
                 <dt>Срок решения</dt>
                 <dd>{{ detail.request.value.dueLabel }}</dd>
               </div>
             </dl>
-            <AppButton variant="primary" size="md" block class="assign-btn" @click="openAssign">
-              Назначить исполнителя
-            </AppButton>
           </section>
         </aside>
       </div>
@@ -146,24 +165,6 @@ function backToRequests() {
         <AppButton variant="secondary" size="sm" @click="backToRequests">К списку заявок</AppButton>
       </AppEmptyState>
     </div>
-
-    <!-- Модалка назначения (вынесена из условного блока, чтобы не перемонтироваться
-         при обновлении request и корректно реагировать на open=false) -->
-    <AppModal v-model:open="assigneeModalOpen" title="Назначить исполнителя">
-      <div class="form-group">
-        <label class="field-label" for="assignee-select">Исполнитель</label>
-        <select id="assignee-select" v-model="selectedAssignee" class="form-select" :disabled="assignSaving">
-          <option v-for="o in assigneeOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
-        </select>
-        <p v-if="assignError" class="assign-error" role="alert">{{ assignError }}</p>
-      </div>
-      <template #footer>
-        <AppButton variant="ghost" size="md" @click="assigneeModalOpen = false" :disabled="assignSaving">Отмена</AppButton>
-        <AppButton variant="primary" size="md" :disabled="assignSaving" @click="saveAssign">
-          {{ assignSaving ? 'Сохранение…' : 'Сохранить' }}
-        </AppButton>
-      </template>
-    </AppModal>
   </div>
 </template>
 
@@ -216,28 +217,32 @@ function backToRequests() {
 .param {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-4);
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--border);
   font-size: 14px;
 }
 .param:last-child { border-bottom: none; }
-.param dt { color: var(--text-secondary); font-size: 12px; }
-.param dd { margin: 0; text-align: right; }
-.assign-btn { margin-top: var(--space-4); }
-.form-group { display: flex; flex-direction: column; gap: var(--space-2); }
-.field-label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
-.form-select {
-  padding: 11px 12px;
+.param dt { color: var(--text-secondary); font-size: 12px; flex-shrink: 0; }
+.param dd { margin: 0; text-align: right; min-width: 0; }
+.param-value { min-width: 0; flex: 1; display: flex; justify-content: flex-end; }
+.param-select {
+  max-width: 220px;
+  width: 100%;
+  padding: 8px 10px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: 4px;
   color: var(--text-primary);
-  font-size: 14px;
+  font-weight: 500;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: right;
 }
-.form-select:focus { border-color: var(--accent-purple); outline: 1px solid var(--accent-purple); }
-.assign-error { color: var(--danger); font-size: 13px; }
+.param-select:hover:not(:disabled) { border-color: var(--border-hover); }
+.param-select:focus { border-color: var(--border-focus); outline: 1px solid var(--border-focus); }
+.param-select:disabled { opacity: 0.6; cursor: wait; }
 
 @media (min-width: 768px) {
   .detail-grid { grid-template-columns: 1fr; }

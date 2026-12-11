@@ -1,7 +1,7 @@
 import type { ApiRequest } from '~/types/api'
 import type { MappingContext } from '~/utils/apiMappers'
 import { mapRequest } from '~/utils/apiMappers'
-import { fetchRequestById, createComment, assignAssignee } from '~/services/apiClient'
+import { fetchRequestById, createComment, patchRequest } from '~/services/apiClient'
 
 /**
  * Карточка одной заявки: грузит заявку по id из API (или фолбэк-данных на
@@ -55,17 +55,27 @@ export function useRequestDetail(id: string) {
     }
   }
 
-  // Назначение исполнителя.
-  async function assign(assigneeUserId: string | null): Promise<boolean> {
+  // Обновление полей заявки (исполнитель/приоритет).
+  async function update(changes: { assigneeUserId?: string | null; priority?: ApiRequest['priority'] }): Promise<boolean> {
     const current = data.value
     if (!current) return false
     try {
-      const updated = await assignAssignee(current.id, assigneeUserId)
+      const updated = await patchRequest(current.id, changes)
       data.value = updated
       return true
     } catch {
       return false
     }
+  }
+
+  // Назначение исполнителя.
+  async function assign(assigneeUserId: string | null): Promise<boolean> {
+    return update({ assigneeUserId })
+  }
+
+  // Смена приоритета.
+  async function changePriority(priority: ApiRequest['priority']): Promise<boolean> {
+    return update({ priority })
   }
 
   return {
@@ -75,6 +85,8 @@ export function useRequestDetail(id: string) {
     refresh: load,
     addComment,
     assign,
+    changePriority,
+    update,
     context: reference.context
   }
 }

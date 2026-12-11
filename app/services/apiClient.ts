@@ -212,41 +212,59 @@ function createClientError(statusCode: number, message: string): Error & { statu
   return e
 }
 
-// Назначение исполнителя на заявку.
-export async function assignAssignee(requestId: string, assigneeUserId: string | null): Promise<ApiRequest> {
+// Обновление заявки: исполнитель и/или приоритет (PATCH /api/requests/:id).
+export async function patchRequest(
+  requestId: string,
+  changes: { assigneeUserId?: string | null; priority?: ApiRequest['priority'] }
+): Promise<ApiRequest> {
+  const hasAssignee = Object.prototype.hasOwnProperty.call(changes, 'assigneeUserId')
+  const hasPriority = Object.prototype.hasOwnProperty.call(changes, 'priority')
+
   if (!apiAvailable || isOfflineHost()) {
     const request = fallbackRequests.find((r) => r.id === requestId)
     if (!request) throw createClientError(404, 'Заявка не найдена')
 
-    if (assigneeUserId !== null && !fallbackUsers.some((u) => u.id === assigneeUserId)) {
-      throw createClientError(400, 'Исполнитель не найден')
-    }
-
     const now = new Date().toISOString()
-    const prev = request.assigneeUserId
-    const prevName = prev ? fallbackUsers.find((u) => u.id === prev)?.name ?? 'Исполнитель' : 'Не назначен'
-    const nextName = assigneeUserId ? fallbackUsers.find((u) => u.id === assigneeUserId)?.name ?? 'Исполнитель' : 'Не назначен'
 
-    request.assigneeUserId = assigneeUserId
-    if (request.status === 'new' && assigneeUserId !== null) {
-      request.status = 'assigned'
+    if (hasAssignee) {
+      const assigneeUserId = changes.assigneeUserId ?? null
+      if (assigneeUserId !== null && !fallbackUsers.some((u) => u.id === assigneeUserId)) {
+        throw createClientError(400, 'Исполнитель не найден')
+      }
+      const prev = request.assigneeUserId
+      request.assigneeUserId = assigneeUserId
+      const prevName = prev ? fallbackUsers.find((u) => u.id === prev)?.name ?? 'Исполнитель' : 'Не назначен'
+      const nextName = assigneeUserId ? fallbackUsers.find((u) => u.id === assigneeUserId)?.name ?? 'Исполнитель' : 'Не назначен'
+      if (request.status === 'new' && assigneeUserId !== null) {
+        request.status = 'assigned'
+      }
+      request.timeline.push({
+        id: `t-${Date.now()}`,
+        createdAt: now,
+        text: `Оператор назначил исполнителя: ${prevName} › ${nextName}`
+      })
     }
-    request.timeline.push({
-      id: `t-${Date.now()}`,
-      createdAt: now,
-      text: `Оператор назначил исполнителя: ${prevName} › ${nextName}`
-    })
+
+    if (hasPriority) {
+      request.priority = changes.priority!
+    }
+
     return request
   }
   try {
     return await $fetch<ApiRequest>(`/api/requests/${requestId}`, {
       method: 'PATCH',
-      body: { assigneeUserId }
+      body: changes
     })
   } catch (e) {
     apiAvailable = false
-    return assignAssignee(requestId, assigneeUserId)
+    return patchRequest(requestId, changes)
   }
+}
+
+// Назначение исполнителя на заявку (удобная обёртка).
+export async function assignAssignee(requestId: string, assigneeUserId: string | null): Promise<ApiRequest> {
+  return patchRequest(requestId, { assigneeUserId })
 }
 
 export interface ApiComment {
