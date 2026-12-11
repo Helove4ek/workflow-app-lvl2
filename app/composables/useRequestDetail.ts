@@ -61,7 +61,9 @@ export function useRequestDetail(id: string) {
     if (!current) return false
     try {
       const updated = await patchRequest(current.id, changes)
-      data.value = updated
+      // Поверхностная копия: гарантируем смену ссылки, чтобы реактивность Vue
+      // заметила обновление даже когда фолбэк мутирует и возвращает тот же объект.
+      data.value = { ...updated }
       return true
     } catch {
       return false
