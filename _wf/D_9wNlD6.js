@@ -1,0 +1,1 @@
+import{f as e,l as t}from"#entry";import{t as n}from"./CLDVC4UN.js";var r=t(t=>{let{isAuthenticated:r}=n();if(!r.value){let n=e();if(t.fullPath!==`/login`)return n.push(`/login`)}});export{r as default};
